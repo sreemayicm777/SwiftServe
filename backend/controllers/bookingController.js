@@ -53,7 +53,7 @@ const getMyBookings = async (req, res) => {
         const count = await Booking.countDocuments({ user: req.user._id });
         const bookings = await Booking.find({ user: req.user._id })
             .populate('table', 'tableNo')
-            .sort({ date: 1, timeSlot: 1 })
+            .sort({ date: -1, timeSlot: 1 })
             .limit(pageSize)
             .skip(pageSize * (page - 1));
 
@@ -88,7 +88,7 @@ const getAllBookings = async (req, res) => {
         const bookings = await Booking.find({ ...keyword })
             .populate('user', 'name email')
             .populate('table', 'tableNo')
-            .sort({ date: 1, status: 1 })
+            .sort({ date: -1, status: 1 })
             .limit(pageSize)
             .skip(pageSize * (page - 1));
 

@@ -155,9 +155,12 @@ const Layout = () => {
         <div className="flex h-screen bg-gray-50 font-sans overflow-hidden">
             {/* Sidebar */}
             <div className="w-72 bg-white shadow-xl flex flex-col relative z-20">
-                <div className="p-8">
-                    <h1 className="text-3xl font-extrabold text-brand-red tracking-tight">FoodPOS</h1>
-                    <p className="text-xs text-gray-400 mt-1 uppercase tracking-wide">Restaurant Manager</p>
+                <div className="px-6 py-8">
+                    <h1 className="text-2xl font-extrabold text-brand-red tracking-tight flex items-center gap-3">
+                        <img src="/favicon.png" alt="SwiftServe Logo" className="w-10 h-10 object-contain mix-blend-multiply" />
+                        <span>SwiftServe</span>
+                    </h1>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-[3.25rem] mt-0.5">Restaurant Manager</p>
                 </div>
 
                 <nav className="flex-1 px-4 space-y-3 overflow-y-auto">

@@ -1,7 +1,7 @@
 import { useState, useEffect, useContext } from 'react';
 import api from '../api/axios';
 import AuthContext from '../context/AuthContext';
-import { Plus, Trash2, Edit, Minus, ShoppingBag, ShoppingCart, X } from 'lucide-react';
+import { Plus, Trash2, Edit, Minus, ShoppingBag, ShoppingCart, X, Grid3x3, List, ArrowUpDown } from 'lucide-react';
 import { useNotification } from '../context/NotificationContext';
 import toast from 'react-hot-toast';
 import ReviewModal from '../components/ReviewModal';
@@ -141,6 +141,12 @@ const Menu = () => {
     });
     const [filteredProducts, setFilteredProducts] = useState([]);
 
+    // Admin Dish List Enhancement States
+    const [sortBy, setSortBy] = useState('name-asc');
+    const [adminCategoryFilter, setAdminCategoryFilter] = useState('all');
+    const [stockFilter, setStockFilter] = useState('all');
+    const [viewMode, setViewMode] = useState('grid');
+
     useEffect(() => {
         let result = products;
 
@@ -162,6 +168,45 @@ const Menu = () => {
     }, [filters, products]);
 
     const isAdminOrKitchen = ['admin', 'kitchen'].includes(user?.role);
+
+    const getAdminProducts = () => {
+        let result = [...products];
+        if (adminCategoryFilter !== 'all') {
+            result = result.filter(p => p.category?._id === adminCategoryFilter);
+        }
+        if (stockFilter === 'in-stock') {
+            result = result.filter(p => p.inStock !== false);
+        } else if (stockFilter === 'out-of-stock') {
+            result = result.filter(p => p.inStock === false);
+        }
+        switch (sortBy) {
+            case 'name-asc':
+                result.sort((a, b) => a.name.localeCompare(b.name));
+                break;
+            case 'name-desc':
+                result.sort((a, b) => b.name.localeCompare(a.name));
+                break;
+            case 'price-low':
+                result.sort((a, b) => a.price - b.price);
+                break;
+            case 'price-high':
+                result.sort((a, b) => b.price - a.price);
+                break;
+            case 'category':
+                result.sort((a, b) => (a.category?.name || '').localeCompare(b.category?.name || ''));
+                break;
+            case 'stock':
+                result.sort((a, b) => {
+                    const aStock = a.inStock !== false ? 1 : 0;
+                    const bStock = b.inStock !== false ? 1 : 0;
+                    return bStock - aStock;
+                });
+                break;
+            default:
+                break;
+        }
+        return result;
+    };
 
     useEffect(() => {
         fetchData();
@@ -635,123 +680,309 @@ const Menu = () => {
                         )}
 
                         {isAdminOrKitchen && (
-                            <div className="mb-6 relative group">
-                                <input
-                                    type="text"
-                                    placeholder="Search dishes by name..."
-                                    value={keyword}
-                                    onChange={(e) => { setKeyword(e.target.value); setPage(1); }}
-                                    className="w-full pl-12 pr-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all group-hover:border-gray-300 shadow-sm"
-                                />
-                                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-hover:text-blue-500 font-bold transition-colors">🔍</span>
+                            <div className="mb-6 space-y-4">
+                                {/* Search Bar */}
+                                <div className="relative group">
+                                    <input
+                                        type="text"
+                                        placeholder="Search dishes by name..."
+                                        value={keyword}
+                                        onChange={(e) => { setKeyword(e.target.value); setPage(1); }}
+                                        className="w-full pl-12 pr-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all group-hover:border-gray-300 shadow-sm"
+                                    />
+                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-hover:text-blue-500 font-bold transition-colors">🔍</span>
+                                </div>
+
+                                {/* Filter and Sort Controls */}
+                                <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                                        {/* Sort Dropdown */}
+                                        <div className="flex flex-col gap-1">
+                                            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                                                <ArrowUpDown size={14} />
+                                                Sort By
+                                            </label>
+                                            <select
+                                                value={sortBy}
+                                                onChange={(e) => setSortBy(e.target.value)}
+                                                className="p-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500/50 focus:outline-none"
+                                            >
+                                                <option value="name-asc">Name (A-Z)</option>
+                                                <option value="name-desc">Name (Z-A)</option>
+                                                <option value="price-low">Price (Low-High)</option>
+                                                <option value="price-high">Price (High-Low)</option>
+                                                <option value="category">Category</option>
+                                                <option value="stock">Stock Status</option>
+                                            </select>
+                                        </div>
+
+                                        {/* Category Filter */}
+                                        <div className="flex flex-col gap-1">
+                                            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                                Category
+                                            </label>
+                                            <select
+                                                value={adminCategoryFilter}
+                                                onChange={(e) => setAdminCategoryFilter(e.target.value)}
+                                                className="p-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500/50 focus:outline-none"
+                                            >
+                                                <option value="all">All Categories</option>
+                                                {categories.map(cat => (
+                                                    <option key={cat._id} value={cat._id}>{cat.name}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        {/* Stock Filter */}
+                                        <div className="flex flex-col gap-1">
+                                            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                                Stock Status
+                                            </label>
+                                            <select
+                                                value={stockFilter}
+                                                onChange={(e) => setStockFilter(e.target.value)}
+                                                className="p-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500/50 focus:outline-none"
+                                            >
+                                                <option value="all">All Items</option>
+                                                <option value="in-stock">In Stock</option>
+                                                <option value="out-of-stock">Out of Stock</option>
+                                            </select>
+                                        </div>
+
+                                        {/* View Toggle */}
+                                        <div className="flex flex-col gap-1">
+                                            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                                View Mode
+                                            </label>
+                                            <div className="flex gap-2">
+                                                <button
+                                                    onClick={() => setViewMode('grid')}
+                                                    className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg font-bold text-sm transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                                                >
+                                                    <Grid3x3 size={16} />
+                                                    Grid
+                                                </button>
+                                                <button
+                                                    onClick={() => setViewMode('table')}
+                                                    className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg font-bold text-sm transition-all ${viewMode === 'table' ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                                                >
+                                                    <List size={16} />
+                                                    Table
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         )}
 
                         <h2 className="text-xl font-bold mb-4 text-center sm:text-left">{isAdminOrKitchen ? 'Dish List' : 'Available Dishes'}</h2>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                            {(isAdminOrKitchen ? products : filteredProducts).map(prod => {
-                                const qty = getQuantity(prod._id);
-                                return (
-                                    <div key={prod._id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-shadow overflow-hidden flex flex-col border border-gray-100 relative">
-                                        <div className="h-40 bg-gray-200 flex items-center justify-center relative overflow-hidden group">
-                                            {prod.image ? (
-                                                <img
-                                                    src={prod.image.startsWith('http') ? prod.image : `http://localhost:5000${prod.image}`}
-                                                    alt={prod.name}
-                                                    className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500"
-                                                />
-                                            ) : (
-                                                <div className="text-5xl text-gray-300">🍽️</div>
-                                            )}
-                                            <span className="absolute top-2 right-2 px-3 py-1 text-xs font-bold rounded-full uppercase bg-white/90 text-gray-800 shadow-sm backdrop-blur-sm">
-                                                {prod.category?.name || 'Dish'}
-                                            </span>
-                                            <button
-                                                onClick={() => {
-                                                    setSelectedProductId(prod._id);
-                                                    setReviewModalOpen(true);
-                                                }}
-                                                className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded flex items-center backdrop-blur-sm hover:bg-black/90 transition-colors z-10"
-                                                title="View Reviews"
-                                            >
-                                                ⭐ {prod.rating ? prod.rating.toFixed(1) : 'New'} ({prod.numReviews || 0})
-                                            </button>
-                                            {!prod.inStock && (
-                                                <div className="absolute inset-0 bg-white/60 backdrop-blur-[2px] z-20 flex items-center justify-center">
-                                                    <span className="bg-red-600 text-white px-4 py-2 rounded-xl font-black text-sm uppercase tracking-widest shadow-lg transform -rotate-12 border-2 border-white">
-                                                        Out of Stock
-                                                    </span>
-                                                </div>
-                                            )}
-                                        </div>
 
-                                        <div className="p-4 flex flex-col flex-1">
-                                            <div className="flex justify-between items-start mb-2">
-                                                <h3 className="font-bold text-gray-800 text-lg leading-tight line-clamp-2">{prod.name}</h3>
-                                                <span className="bg-green-100 text-green-800 text-sm font-bold px-2 py-1 rounded-full whitespace-nowrap">
-                                                    ₹{prod.price}
-                                                </span>
-                                            </div>
-
-                                            <div className="mt-auto pt-4 flex flex-col gap-3">
-                                                {isAdminOrKitchen ? (
-                                                    <div className="flex gap-2">
-                                                        <button
-                                                            onClick={() => handleEditClick(prod)}
-                                                            className="flex-1 flex items-center justify-center gap-1.5 text-blue-500 hover:bg-blue-50 py-2 px-1 rounded-lg transition-colors border border-blue-200 text-sm font-bold"
-                                                        >
-                                                            <Edit size={16} />
-                                                            <span>Edit</span>
-                                                        </button>
-                                                        <button
-                                                            onClick={() => handleDeleteProduct(prod._id)}
-                                                            className="flex-1 flex items-center justify-center gap-1.5 text-red-500 hover:bg-red-50 py-2 px-1 rounded-lg transition-colors border border-red-200 text-sm font-bold"
-                                                        >
-                                                            <Trash2 size={16} />
-                                                            <span>Delete</span>
-                                                        </button>
-                                                    </div>
+                        {(!isAdminOrKitchen || viewMode === 'grid') && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                                {(isAdminOrKitchen ? getAdminProducts() : filteredProducts).map(prod => {
+                                    const qty = getQuantity(prod._id);
+                                    return (
+                                        <div key={prod._id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-shadow overflow-hidden flex flex-col border border-gray-100 relative">
+                                            <div className="h-40 bg-gray-200 flex items-center justify-center relative overflow-hidden group">
+                                                {prod.image ? (
+                                                    <img
+                                                        src={prod.image.startsWith('http') ? prod.image : `http://localhost:5000${prod.image}`}
+                                                        alt={prod.name}
+                                                        className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500"
+                                                    />
                                                 ) : (
-                                                    <>
-                                                        {/* Quantity Selector (Always Visible) */}
-                                                        <div className={`flex items-center justify-between bg-gray-50 rounded-lg p-1 border border-gray-200 ${!prod.inStock ? 'opacity-50 pointer-events-none' : ''}`}>
-                                                            <button
-                                                                onClick={() => updateSelection(prod._id, -1)}
-                                                                className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm text-gray-600 hover:bg-gray-100 font-bold"
-                                                            >
-                                                                -
-                                                            </button>
-                                                            <span className="font-bold text-gray-800">{getSelection(prod._id)}</span>
-                                                            <button
-                                                                onClick={() => updateSelection(prod._id, 1)}
-                                                                className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm text-gray-600 hover:bg-gray-100 font-bold"
-                                                            >
-                                                                +
-                                                            </button>
-                                                        </div>
-
-                                                        {/* Add to Order Button */}
-                                                        <button
-                                                            onClick={() => prod.inStock && addToCart(prod._id)}
-                                                            disabled={!prod.inStock}
-                                                            className={`w-full py-2 rounded-lg font-bold transition-colors shadow-sm transform flex justify-center items-center gap-2 ${prod.inStock ? 'bg-brand-orange text-white hover:bg-orange-600 active:scale-95' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
-                                                        >
-                                                            <span>{prod.inStock ? 'Add to Order' : 'Unavailable'}</span>
-                                                            {qty > 0 && (
-                                                                <span className="bg-white/20 px-2 py-0.5 rounded text-xs">
-                                                                    In Cart: {qty}
-                                                                </span>
-                                                            )}
-                                                        </button>
-                                                    </>
+                                                    <div className="text-5xl text-gray-300">🍽️</div>
+                                                )}
+                                                <span className="absolute top-2 right-2 px-3 py-1 text-xs font-bold rounded-full uppercase bg-white/90 text-gray-800 shadow-sm backdrop-blur-sm">
+                                                    {prod.category?.name || 'Dish'}
+                                                </span>
+                                                <button
+                                                    onClick={() => {
+                                                        setSelectedProductId(prod._id);
+                                                        setReviewModalOpen(true);
+                                                    }}
+                                                    className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded flex items-center backdrop-blur-sm hover:bg-black/90 transition-colors z-10"
+                                                    title="View Reviews"
+                                                >
+                                                    ⭐ {prod.rating ? prod.rating.toFixed(1) : 'New'} ({prod.numReviews || 0})
+                                                </button>
+                                                {!prod.inStock && (
+                                                    <div className="absolute inset-0 bg-white/60 backdrop-blur-[2px] z-20 flex items-center justify-center">
+                                                        <span className="bg-red-600 text-white px-4 py-2 rounded-xl font-black text-sm uppercase tracking-widest shadow-lg transform -rotate-12 border-2 border-white">
+                                                            Out of Stock
+                                                        </span>
+                                                    </div>
                                                 )}
                                             </div>
+
+                                            <div className="p-4 flex flex-col flex-1">
+                                                <div className="flex justify-between items-start mb-2">
+                                                    <h3 className="font-bold text-gray-800 text-lg leading-tight line-clamp-2">{prod.name}</h3>
+                                                    <span className="bg-green-100 text-green-800 text-sm font-bold px-2 py-1 rounded-full whitespace-nowrap">
+                                                        ₹{prod.price}
+                                                    </span>
+                                                </div>
+
+                                                <div className="mt-auto pt-4 flex flex-col gap-3">
+                                                    {isAdminOrKitchen ? (
+                                                        <div className="flex gap-2">
+                                                            <button
+                                                                onClick={() => handleEditClick(prod)}
+                                                                className="flex-1 flex items-center justify-center gap-1.5 text-blue-500 hover:bg-blue-50 py-2 px-1 rounded-lg transition-colors border border-blue-200 text-sm font-bold"
+                                                            >
+                                                                <Edit size={16} />
+                                                                <span>Edit</span>
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleDeleteProduct(prod._id)}
+                                                                className="flex-1 flex items-center justify-center gap-1.5 text-red-500 hover:bg-red-50 py-2 px-1 rounded-lg transition-colors border border-red-200 text-sm font-bold"
+                                                            >
+                                                                <Trash2 size={16} />
+                                                                <span>Delete</span>
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <>
+                                                            {/* Quantity Selector (Always Visible) */}
+                                                            <div className={`flex items-center justify-between bg-gray-50 rounded-lg p-1 border border-gray-200 ${!prod.inStock ? 'opacity-50 pointer-events-none' : ''}`}>
+                                                                <button
+                                                                    onClick={() => updateSelection(prod._id, -1)}
+                                                                    className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm text-gray-600 hover:bg-gray-100 font-bold"
+                                                                >
+                                                                    -
+                                                                </button>
+                                                                <span className="font-bold text-gray-800">{getSelection(prod._id)}</span>
+                                                                <button
+                                                                    onClick={() => updateSelection(prod._id, 1)}
+                                                                    className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm text-gray-600 hover:bg-gray-100 font-bold"
+                                                                >
+                                                                    +
+                                                                </button>
+                                                            </div>
+
+                                                            {/* Add to Order Button */}
+                                                            <button
+                                                                onClick={() => prod.inStock && addToCart(prod._id)}
+                                                                disabled={!prod.inStock}
+                                                                className={`w-full py-2 rounded-lg font-bold transition-colors shadow-sm transform flex justify-center items-center gap-2 ${prod.inStock ? 'bg-brand-orange text-white hover:bg-orange-600 active:scale-95' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                                                            >
+                                                                <span>{prod.inStock ? 'Add to Order' : 'Unavailable'}</span>
+                                                                {qty > 0 && (
+                                                                    <span className="bg-white/20 px-2 py-0.5 rounded text-xs">
+                                                                        In Cart: {qty}
+                                                                    </span>
+                                                                )}
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </div>
                                         </div>
+                                    )
+                                })}
+                            </div>
+                        )}
+
+                        {/* Table View (Admin Only) */}
+                        {isAdminOrKitchen && viewMode === 'table' && (
+                            <div className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-200">
+                                <div className="overflow-x-auto">
+                                    <table className="w-full">
+                                        <thead className="bg-gray-50 border-b border-gray-200">
+                                            <tr>
+                                                <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Image</th>
+                                                <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Name</th>
+                                                <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Category</th>
+                                                <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Price</th>
+                                                <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Stock</th>
+                                                <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Rating</th>
+                                                <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-200">
+                                            {getAdminProducts().map(prod => (
+                                                <tr key={prod._id} className="hover:bg-gray-50 transition-colors">
+                                                    <td className="px-4 py-3">
+                                                        <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
+                                                            {prod.image ? (
+                                                                <img
+                                                                    src={prod.image.startsWith('http') ? prod.image : `http://localhost:5000${prod.image}`}
+                                                                    alt={prod.name}
+                                                                    className="w-full h-full object-cover"
+                                                                />
+                                                            ) : (
+                                                                <span className="text-2xl">🍽️</span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        <div className="font-bold text-gray-800">{prod.name}</div>
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        <span className="inline-flex px-2 py-1 text-xs font-bold rounded-full bg-gray-100 text-gray-700">
+                                                            {prod.category?.name || 'N/A'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        <span className="font-bold text-green-600">₹{prod.price}</span>
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        {prod.inStock !== false ? (
+                                                            <span className="inline-flex items-center px-2 py-1 text-xs font-bold rounded-full bg-green-100 text-green-700">
+                                                                <span className="w-2 h-2 bg-green-500 rounded-full mr-1.5"></span>
+                                                                In Stock
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-flex items-center px-2 py-1 text-xs font-bold rounded-full bg-red-100 text-red-700">
+                                                                <span className="w-2 h-2 bg-red-500 rounded-full mr-1.5"></span>
+                                                                Out of Stock
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        <div className="flex items-center gap-1">
+                                                            <span className="text-yellow-500">⭐</span>
+                                                            <span className="font-bold text-gray-700">
+                                                                {prod.rating ? prod.rating.toFixed(1) : 'New'}
+                                                            </span>
+                                                            <span className="text-xs text-gray-500">({prod.numReviews || 0})</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        <div className="flex items-center justify-center gap-2">
+                                                            <button
+                                                                onClick={() => handleEditClick(prod)}
+                                                                className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors"
+                                                                title="Edit"
+                                                            >
+                                                                <Edit size={18} />
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleDeleteProduct(prod._id)}
+                                                                className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                                                title="Delete"
+                                                            >
+                                                                <Trash2 size={18} />
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {getAdminProducts().length === 0 && (
+                                    <div className="text-center py-12 text-gray-500">
+                                        <div className="text-4xl mb-2">📭</div>
+                                        <p className="font-bold">No dishes found</p>
+                                        <p className="text-sm">Try adjusting your filters</p>
                                     </div>
-                                )
-                            })}
-                        </div>
+                                )}
+                            </div>
+                        )}
+
 
                         {/* Pagination */}
                         {pages > 1 && (

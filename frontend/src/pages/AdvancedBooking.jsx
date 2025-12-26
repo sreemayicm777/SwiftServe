@@ -65,6 +65,26 @@ const AdvancedBooking = () => {
             return;
         }
 
+        // Business Hours & Past Time Validation
+        const [hours, minutes] = formData.timeSlot.split(':').map(Number);
+        const bookingTime = hours * 60 + minutes;
+        const openTime = 10 * 60; // 10:00 AM
+        const closeTime = 22 * 60; // 10:00 PM
+
+        if (bookingTime < openTime || bookingTime > closeTime) {
+            showModal({ title: 'Closed', message: 'We are open from 10:00 AM to 10:00 PM. Please choose a time within business hours.', type: 'warning' });
+            return;
+        }
+
+        if (formData.date === today) {
+            const now = new Date();
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            if (bookingTime <= currentMinutes) {
+                showModal({ title: 'Invalid Time', message: 'Please select a future time. We cannot book table for past time.', type: 'warning' });
+                return;
+            }
+        }
+
         setLoading(true);
         try {
             await api.post('/bookings', formData);
@@ -112,6 +132,7 @@ const AdvancedBooking = () => {
                                 value={formData.date}
                                 onChange={handleChange}
                                 title=""
+                                min={new Date().toISOString().split('T')[0]}
                                 autoComplete="off"
                                 style={{ colorScheme: 'light', backgroundColor: 'rgb(249 250 251)' }}
                                 className="w-full px-4 py-3 bg-gray-50 border-transparent rounded-2xl focus:bg-white focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red outline-none font-bold"
@@ -121,22 +142,53 @@ const AdvancedBooking = () => {
                             <label className="text-xs font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
                                 <Clock size={14} title="" /> Time Slot
                             </label>
-                            <select
-                                name="timeSlot"
-                                value={formData.timeSlot}
-                                onChange={handleChange}
-                                title=""
-                                style={{ colorScheme: 'light', backgroundColor: 'rgb(249 250 251)' }}
-                                className="w-full px-4 py-3 bg-gray-50 border-transparent rounded-2xl focus:bg-white focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red outline-none font-bold appearance-none"
-                            >
-                                <option value="">Select Time</option>
-                                <option value="12:00 PM">12:00 PM</option>
-                                <option value="1:00 PM">1:00 PM</option>
-                                <option value="2:00 PM">2:00 PM</option>
-                                <option value="7:00 PM">7:00 PM</option>
-                                <option value="8:00 PM">8:00 PM</option>
-                                <option value="9:00 PM">9:00 PM</option>
-                            </select>
+                            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+                                {(() => {
+                                    const slots = [];
+                                    const today = new Date().toISOString().split('T')[0];
+                                    const isToday = formData.date === today;
+                                    const now = new Date();
+                                    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+                                    for (let hour = 10; hour <= 22; hour++) {
+                                        for (let min = 0; min < 60; min += 30) {
+                                            // 10:00 PM is the last slot (maybe just up to 9:30 for seating?) - let's allow 10:00 as last seating
+                                            if (hour === 22 && min > 0) continue;
+
+                                            const timeString = `${hour.toString().padStart(2, '0')}:${min.toString().padStart(2, '0')}`;
+                                            const displayTime = new Date(`2000-01-01T${timeString}`).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                                            const slotMinutes = hour * 60 + min;
+
+                                            // Disable if today and time passed (plus buffer of 30 mins)
+                                            const isDisabled = isToday && (slotMinutes - 30 < currentMinutes);
+                                            const isSelected = formData.timeSlot === timeString;
+
+                                            slots.push(
+                                                <button
+                                                    key={timeString}
+                                                    type="button"
+                                                    disabled={isDisabled || !formData.date}
+                                                    onClick={() => setFormData({ ...formData, timeSlot: timeString })}
+                                                    className={`px-2 py-2 rounded-xl text-xs font-bold border transition-all ${isSelected
+                                                            ? 'bg-brand-red text-white border-brand-red shadow-lg shadow-brand-red/30'
+                                                            : isDisabled
+                                                                ? 'bg-gray-100 text-gray-300 border-gray-100 cursor-not-allowed'
+                                                                : 'bg-white text-gray-600 border-gray-200 hover:border-brand-red hover:text-brand-red'
+                                                        }`}
+                                                >
+                                                    {displayTime}
+                                                </button>
+                                            );
+                                        }
+                                    }
+                                    return slots;
+                                })()}
+                            </div>
+                            {!formData.date && (
+                                <p className="text-[10px] text-brand-orange font-bold mt-2 animate-pulse">
+                                    Please select a date first to see available slots
+                                </p>
+                            )}
                         </div>
                     </div>
 
